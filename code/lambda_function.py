@@ -93,7 +93,7 @@ def lambda_handler(event, context):
         if set(scores) != {"GROUNDING", "RELEVANCE"} or min(scores.values()) < 0.7:
             return finish("CHECK_EVIDENCE")
         if result["action"] == "GUARDRAIL_INTERVENED":
-            outputs = result.get("outputs", [])
+            outputs = [o for o in result.get("outputs", []) if o.get("text")]
             if not findings or len(outputs) != 1:
                 return finish("BLOCKED")
             safe = outputs[0]["text"]
