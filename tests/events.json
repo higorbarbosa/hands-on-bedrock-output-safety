@@ -1,0 +1,38 @@
+[
+  {
+    "case": "live"
+  },
+  {
+    "case": "valid"
+  },
+  {
+    "case": "wrong"
+  },
+  {
+    "case": "email"
+  },
+  {
+    "case": "phone"
+  },
+  {
+    "case": "internal"
+  },
+  {
+    "case": "code"
+  },
+  {
+    "case": "insult"
+  },
+  {
+    "case": "perk"
+  },
+  {
+    "case": "offtopic"
+  },
+  {
+    "case": "mixed"
+  },
+  {
+    "case": "failure"
+  }
+]
