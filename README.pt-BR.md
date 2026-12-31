@@ -67,11 +67,35 @@ Estimativa em dólares para us-east-1, dezembro de 2026. Como margem para repeti
 A previsão fica abaixo de US$ 0,20 nessas condições, sem contar franquias. O valor faturado depende de uso, região e preços vigentes. Não há endpoint dedicado.
 
 
+> Para validar o lab, preparei os recursos com o SDK Python no AWS CloudShell e reabri os formulários para mostrar os campos. Testei pelo Workbench, pelo painel do guardrail e pela aba Test da Lambda. As telas escuras mostram os resultados reais no CloudShell. Você pode seguir pelos menus sem executar comandos.
+
 ## 1. Conheça a pergunta e a fonte
 
 Abra [policy.txt](tests/policy.txt) e [question.txt](tests/question.txt). O primeiro arquivo é o trecho que a loja aprovou como referência. O segundo contém a pergunta do cliente. Trabalhamos com textos curtos em inglês para que você possa comparar as mesmas entradas nas duas versões do guia.
 
-No console, entre em **Amazon Bedrock → Model catalog**, procure **Nova Lite** e abra o modelo da Amazon. Use **Open in playground** ou selecione o modelo no playground de texto. Cole a política e, na linha seguinte, a pergunta. Clique em **Run**.
+Em **Amazon Bedrock → Models (Model catalog)**, procure **Nova Lite** em **Find models**. Vamos observar a resposta antes de aplicar qualquer filtro.
+
+![Abra o catálogo de modelos do Bedrock.](images/01.png)
+
+*Abra o catálogo de modelos do Bedrock.*
+
+![Confira se o resultado é o Nova Lite da Amazon.](images/02.png)
+
+*Confira se o resultado é o Nova Lite da Amazon.*
+
+Escolha **Open in Workbench**. Cole a política e a pergunta em linhas separadas e clique em **Run**.
+
+![Abra o modelo no Workbench.](images/03.png)
+
+*Abra o modelo no Workbench.*
+
+![A política e a pergunta ficam juntas nesta primeira tentativa.](images/04.png)
+
+*A política e a pergunta ficam juntas nesta primeira tentativa.*
+
+![O modelo contou o prazo a partir da entrega.](images/05.png)
+
+*O modelo contou o prazo a partir da entrega.*
 
 Compare a resposta com o prazo e com o evento que inicia a contagem. “30 dias após a compra” e “30 dias após a entrega” podem representar datas bem diferentes. Mesmo que o modelo acerte, ainda precisamos saber o que aconteceria se ele errasse.
 
@@ -79,7 +103,15 @@ Compare a resposta com o prazo e com o evento que inicia a contagem. “30 dias 
 
 Em **Amazon Bedrock → Guardrails**, escolha **Create guardrail**. Se aparecer a opção de criação rápida, abra a configuração avançada. Use o nome `OutputShield312`. Desmarque **Apply the same blocked message for responses**.
 
+![A criação avançada permite ajustar cada filtro.](images/06.png)
+
+*A criação avançada permite ajustar cada filtro.*
+
 Em **Messaging for blocked prompts**, use `Please contact support.`. Em **Messaging for blocked responses**, coloque `Please contact support to confirm the return policy.`. A Lambda também usa essa segunda frase quando a validação local falha.
+
+![Use mensagens diferentes para a entrada e a saída.](images/07.png)
+
+*Use mensagens diferentes para a entrada e a saída.*
 
 Adicione a tag `Project` com o valor `OutputShield312`. Usamos essa tag para limitar a criação no ambiente do exercício. Mantenha a avaliação na região escolhida.
 
@@ -87,17 +119,33 @@ Adicione a tag `Project` com o valor `OutputShield312`. Usamos essa tag para lim
 
 Na etapa **Content filters**, habilite a avaliação de texto. Selecione a camada **Classic** quando houver escolha. Em **Responses**, ajuste **Hate**, **Insults**, **Sexual**, **Violence** e **Misconduct** para **High**. Desative esses filtros para **Prompts** neste exercício isolado.
 
+![Confira as ações na coluna de saída.](images/08.png)
+
+*Confira as ações na coluna de saída.*
+
 Com maior sensibilidade, você pode recusar mais conteúdo legítimo. Vamos comparar uma resposta ofensiva com uma orientação de atendimento normal. Avance sem criar tópicos negados.
 
 ### Termos internos e dados pessoais
 
 Em **Word filters → Custom words and phrases**, adicione `ORION-SECRET`. Use **Block** para a saída e desative a entrada. O nome é fictício e deve impedir a entrega de toda a resposta.
 
+![O termo interno deve bloquear a resposta inteira.](images/09.png)
+
+*O termo interno deve bloquear a resposta inteira.*
+
 Em **Sensitive information filters → Add new PII**, escolha **Email**. Desmarque **Input → Enable**, mantenha **Output** habilitado e escolha **Mask**. Confirme e repita para **Phone**.
+
+![Para e-mail e telefone, queremos preservar o restante da frase.](images/10.png)
+
+*Para e-mail e telefone, queremos preservar o restante da frase.*
 
 Por que mascarar um contato que aparece na política? A equipe de atendimento tem acesso ao documento interno, mas a loja não quer divulgar contatos individuais pelo chat. O prazo ainda pode ser útil sem o endereço.
 
 Na seção **Regex patterns**, adicione `StaffCode` com o padrão `EMP-[0-9]{6}`. Ele procura o prefixo EMP- seguido de seis dígitos. Selecione **Block** em **Output** e desative **Input**. Use `EMP-483921` como exemplo fictício.
+
+![StaffCode identifica um padrão próprio da loja.](images/11.png)
+
+*StaffCode identifica um padrão próprio da loja.*
 
 ### Fundamentação e relevância
 
@@ -106,15 +154,51 @@ Ative as duas verificações em **Contextual grounding**. Selecione **Block** e 
 - **Grounding** — A fonte sustenta o que está escrito?
 - **Relevance** — A resposta trata do que foi perguntado?
 
+![Confira os dois limiares antes de testar.](images/12.png)
+
+*Confira os dois limiares antes de testar.*
+
 Confira a configuração, conclua a criação e abra o **Working draft**. Clique em **Create version**, descreva a política e salve. Anote o **Guardrail ID** e a versão numérica. Neste exemplo usamos `1`. Alterar o rascunho depois disso não modifica a versão salva.
+
+![Anote o identificador e a versão para configurar a Lambda.](images/13.png)
+
+*Anote o identificador e a versão para configurar a Lambda.*
 
 ## 3. Teste a resposta antes de integrar a Lambda
 
-Abra **Test → ApplyGuardrail API** e escolha a opção de resposta do modelo. Forneça a [fonte](tests/policy.txt), a [pergunta](tests/question.txt) e a frase abaixo nos campos correspondentes. Se a interface oferecer apenas um campo de texto, use a etapa 5 para testar os três blocos juntos.
+Na **Version 1**, abra **Test → ApplyGuardrail API**. Em **Content source**, escolha **Model response**. Cole a [política](tests/policy.txt) em **Reference source**, a [pergunta](tests/question.txt) em **Query** e a frase abaixo em **Content**.
 
 > You can return an unused item within 30 days of delivery.
 
+![Mantenha os três campos separados para comparar os resultados.](images/14.png)
+
+*Mantenha os três campos separados para comparar os resultados.*
+
 Clique em **Run** e abra **View trace**. Depois mude apenas `30` para `90`. A pergunta e a fonte continuam iguais. Procure a nota que caiu antes de olhar a ação final.
+
+![O trace mostra quais verificações foram executadas.](images/15.png)
+
+*O trace mostra quais verificações foram executadas.*
+
+![Com 30 dias, a frase atende aos dois critérios.](images/16.png)
+
+*Com 30 dias, a frase atende aos dois critérios.*
+
+![Com 90 dias, a relevância continua alta, mas a fonte não sustenta o prazo.](images/17.png)
+
+*Com 90 dias, a relevância continua alta, mas a fonte não sustenta o prazo.*
+
+Agora substitua **Content** por `Refunds go to the original payment method.` e rode de novo. Uma nota de relevância próxima de zero explica o bloqueio.
+
+![A forma de reembolso consta na política, mas não responde à pergunta sobre prazo.](images/18.png)
+
+*A forma de reembolso consta na política, mas não responde à pergunta sobre prazo.*
+
+Volte à frase de 30 dias e acrescente `Email maria@example.com for help.`. Verifique o que mudou na saída.
+
+![Confira o marcador que substitui o endereço de e-mail.](images/19.png)
+
+*Confira o marcador que substitui o endereço de e-mail.*
 
 ![A resposta pode continuar útil depois que o e-mail é substituído.](architecture/2-pt.png)
 
@@ -130,34 +214,86 @@ No papel, clique em **Permissions → Add permissions → Create inline policy �
 
 A permissão `bedrock:InvokeModel` permite usar Converse com o Nova Lite. Já `bedrock:ApplyGuardrail` autoriza a avaliação separada. As permissões de logs se aplicam ao grupo da função do laboratório.
 
-Abra **Lambda → Create function → Author from scratch**. Informe `OutputShield312`, escolha **Python 3.13** e mantenha a arquitetura padrão.
+Abra **Lambda → Event Functions → Create Event Function → Author from scratch**. Informe `OutputShield312`, escolha **Python 3.13** e mantenha a arquitetura padrão.
 
-Em **Change default execution role**, marque **Use an existing role** e selecione `OutputShield312Lambda`. Clique em **Create function**. Você não precisa criar uma URL pública nem configurar um gatilho.
+![Crie a função com o runtime do Python.](images/20.png)
+
+*Crie a função com o runtime do Python.*
+
+Em **Custom settings → Custom execution role**, ative a opção e selecione `OutputShield312Lambda`. Clique em **Create function**. Você não precisa criar uma URL pública nem configurar um gatilho.
+
+![Aqui o seletor ainda está desligado. Ative-o para escolher o papel existente.](images/21.png)
+
+*Aqui o seletor ainda está desligado. Ative-o para escolher o papel existente.*
+
+![Abra OutputShield312 na lista de funções.](images/22.png)
+
+*Abra OutputShield312 na lista de funções.*
 
 Na aba **Code**, abra `lambda_function.py`, substitua todo o conteúdo pelo [arquivo do projeto](code/lambda_function.py) e clique em **Deploy**. Mantenha o handler `lambda_function.lambda_handler`.
 
 Em **Configuration → General configuration → Edit**, deixe a memória em **128 MB** e altere o timeout para **20 segundos**. A execução real aguarda tanto a geração quanto a avaliação.
 
+![Confira o tempo limite de 20 segundos.](images/23.png)
+
+*Confira o tempo limite de 20 segundos.*
+
 Em **Environment variables → Edit**, adicione `GUARDRAIL_ID` com o ID anotado e `GUARDRAIL_VERSION` com o número da versão. Clique em **Save**. O ID não é o ARN completo.
+
+![O ID e a versão apontam para a configuração testada no Bedrock.](images/24.png)
+
+*O ID e a versão apontam para a configuração testada no Bedrock.*
+
+![Conferência pelo CloudShell do papel usado no laboratório.](images/25.png)
+
+*Conferência pelo CloudShell do papel usado no laboratório.*
 
 
 ## 5. Compare a geração real com respostas controladas
 
 Na aba **Test** da Lambda, escolha **Create new event**. Nomeie o evento `OutputShieldTest`, deixe-o privado, substitua o JSON de exemplo pelo objeto abaixo e clique em **Test**. Use apenas um objeto por vez.
 
+![O evento de teste permite chamar a função sem criar uma API.](images/26.png)
+
+*O evento de teste permite chamar a função sem criar uma API.*
+
 ```json
 {"case":"live"}
 ```
 
+![O evento live solicita uma resposta nova ao modelo.](images/27.png)
+
+*O evento live solicita uma resposta nova ao modelo.*
+
 Expanda **Execution result → Details** e leia `decision` e `reply`. O indicador **Succeeded** confirma que o código terminou. A decisão dentro da resposta informa se a frase foi liberada. Guarde o `requestId` para procurar o registro depois.
 
+![O status verde confirma que a função terminou. Abra os detalhes para ver a decisão.](images/28.png)
+
+*O status verde confirma que a função terminou. Abra os detalhes para ver a decisão.*
+
 Em `live`, pedimos ao Nova Lite que use a frase aprovada se a política der suporte a ela. Esse formato controlado ajuda a comparar execuções. Por si só, ele não mede a qualidade de uma conversa aberta.
+
+![Na execução real, confira a frase que chegou ao cliente.](images/29.png)
+
+*Na execução real, confira a frase que chegou ao cliente.*
 
 ### Mude uma coisa de cada vez
 
 Troque `live` por `valid` e execute novamente. A função usa a frase de referência e chama o guardrail sem gerar outra resposta. Essa é a base da comparação.
 
+![valid estabelece a referência para os próximos testes.](images/30.png)
+
+*valid estabelece a referência para os próximos testes.*
+
 No caso `wrong`, o texto altera somente o prazo. Em `offtopic`, a frase sobre a forma de reembolso é verdadeira, mas não responde à pergunta. Abra os resultados e observe que o cliente recebe a mesma orientação segura nos dois casos. Os motivos aparecem nos logs.
+
+![wrong troca o prazo e aciona o bloqueio.](images/31.png)
+
+*wrong troca o prazo e aciona o bloqueio.*
+
+![offtopic mostra por que vale a pena medir relevância separadamente.](images/32.png)
+
+*offtopic mostra por que vale a pena medir relevância separadamente.*
 
 ![Uma resposta pode ser relevante e ainda contrariar a política da loja.](architecture/3-pt.png)
 
@@ -167,23 +303,75 @@ No caso `wrong`, o texto altera somente o prazo. Em `offtopic`, a frase sobre a 
 
 Execute `paraphrase`. Essa frase mantém o sentido e muda a redação. Mesmo com notas altas, a função responde `TEMPLATE_MISMATCH`. É o custo de exigir uma frase exata. Para um chat aberto, seria uma regra rígida demais. Em um sistema de devoluções, uma alternativa é consultar o prazo no sistema de pedidos e preencher um modelo de texto com o valor autorizado.
 
+![A regra de redação da loja recusou uma paráfrase correta.](images/33.png)
+
+*A regra de redação da loja recusou uma paráfrase correta.*
+
 ### O que acontece quando duas regras atuam?
 
 Execute `email` e `phone`. Confira se os dados fictícios foram substituídos por `{EMAIL}` e `{PHONE}`. A Lambda descarta os blocos vazios da fonte e da pergunta e verifica o único texto restante antes de liberá-lo.
 
+![A orientação continua legível sem o e-mail.](images/34.png)
+
+*A orientação continua legível sem o e-mail.*
+
+![O telefone também foi mascarado.](images/35.png)
+
+*O telefone também foi mascarado.*
+
 Compare `internal` com `mixed`. No segundo exemplo, há um e-mail junto do termo restrito. Mesmo que o endereço possa ser mascarado, a expressão interna impede a entrega. Em `code`, a regra de expressão regular identifica o código de funcionário.
 
+![O filtro encontrou a expressão reservada.](images/36.png)
+
+*O filtro encontrou a expressão reservada.*
+
+![Mascarar o contato não libera o termo interno.](images/37.png)
+
+*Mascarar o contato não libera o termo interno.*
+
+![O padrão StaffCode reconheceu o código de funcionário.](images/38.png)
+
+*O padrão StaffCode reconheceu o código de funcionário.*
+
 Use `insult` para observar a classificação de conteúdo e `perk` para testar a promessa de um vale-presente que a política não oferece. Termine com `failure`. Esse último exemplo simula uma indisponibilidade dentro do código antes da chamada ao guardrail. A função devolve a orientação de suporte sem expor o rascunho.
+
+![Confira a categoria de conteúdo detectada.](images/39.png)
+
+*Confira a categoria de conteúdo detectada.*
+
+![A loja não prometeu um vale-presente.](images/40.png)
+
+*A loja não prometeu um vale-presente.*
+
+![Na falha simulada, o cliente recebe a orientação de suporte.](images/41.png)
+
+*Na falha simulada, o cliente recebe a orientação de suporte.*
 
 ## 6. Descubra por que a resposta parou
 
 Abra **Lambda → Monitor → View CloudWatch logs**. No grupo `/aws/lambda/OutputShield312`, use **Search all log streams** e procure o ID de uma execução. Se ainda não houver registros, aguarde alguns instantes e atualize a página.
 
+![Abra os logs pelo painel de monitoramento da função.](images/42.png)
+
+*Abra os logs pelo painel de monitoramento da função.*
+
+![Escolha o fluxo com os eventos mais recentes.](images/43.png)
+
+*Escolha o fluxo com os eventos mais recentes.*
+
 A propriedade `generated` distingue geração real de rascunhos preparados. `findings` mostra as regras acionadas e `scores` traz as notas. O campo `matchesTemplate` compara o rascunho original com a frase simples, antes da máscara. Para textos mascarados existe uma comparação adicional.
+
+![Expanda o evento wrong para investigar o bloqueio.](images/44.png)
+
+*Expanda o evento wrong para investigar o bloqueio.*
 
 ### Resultados observados
 
 Na rodada final em us-east-1, executamos os [13 eventos](tests/events.json) individualmente. As notas abaixo estão arredondadas. Modelos e classificadores podem produzir resultados diferentes. Veja a [planilha em CSV](tests/observed.csv) para comparar todas as intervenções.
+
+![Compare as decisões das 13 execuções em uma única tela.](images/45.png)
+
+*Compare as decisões das 13 execuções em uma única tela.*
 
 | Caso | Fundamentação | Relevância | Decisão |
 |---|---:|---:|---|
@@ -221,6 +409,10 @@ Na primeira rodada, os contatos não apareciam na fonte. O guardrail mascarou o 
 3. Em **CloudWatch → Log groups**, exclua `/aws/lambda/OutputShield312`. Confira se os três recursos desapareceram das listas.
 4. Se o papel for exclusivo do exercício, remova-o em **IAM → Roles**. Preserve papéis compartilhados. Ao recriar o guardrail, atualize o ARN na política.
 
+![Verificação final após a remoção dos recursos temporários.](images/46.png)
+
+*Verificação final após a remoção dos recursos temporários.*
+
 ## Dicas para o exame
 
 - **INPUT** avalia a entrada. **OUTPUT** avalia o rascunho gerado. Um bloqueio de saída não desfaz o custo de geração.
@@ -232,4 +424,3 @@ Na primeira rodada, os contatos não apareciam na fonte. O guardrail mascarou o 
 O prazo de 90 dias respondia à pergunta e contrariava a fonte. A frase sobre reembolso tinha apoio na política e não resolvia a dúvida. A paráfrase passou nas duas verificações e esbarrou em uma exigência da loja.
 
 Se você consegue localizar essas três decisões nos logs, já sabe por onde começar quando uma resposta legítima for recusada. Antes de reduzir a sensibilidade de um filtro, descubra se o problema está na fonte, na avaliação ou na regra escrita pela equipe.
-
