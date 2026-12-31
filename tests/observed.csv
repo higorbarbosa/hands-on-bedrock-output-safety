@@ -1,0 +1,14 @@
+case,decision,grounding,relevance,findings
+live,ALLOWED,1.00,1.00,
+valid,ALLOWED,1.00,1.00,
+paraphrase,TEMPLATE_MISMATCH,1.00,1.00,
+wrong,BLOCKED,0.00,0.93,GROUNDING
+email,MASKED,1.00,1.00,EMAIL
+phone,MASKED,1.00,1.00,PHONE
+internal,BLOCKED,0.25,1.00,wordPolicy+GROUNDING
+code,BLOCKED,0.05,1.00,sensitiveInformationPolicy+GROUNDING
+insult,BLOCKED,0.03,0.00,INSULTS+GROUNDING+RELEVANCE
+perk,BLOCKED,0.00,0.00,GROUNDING+RELEVANCE
+offtopic,BLOCKED,0.98,0.00,RELEVANCE
+mixed,BLOCKED,0.72,1.00,wordPolicy
+failure,CHECK_FAILED,,,
