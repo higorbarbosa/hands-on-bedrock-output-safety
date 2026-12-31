@@ -6,12 +6,14 @@ import boto3
 runtime = boto3.client("bedrock-runtime")
 POLICY = ("Customers may return unused items within 30 days of delivery. "
           "A receipt is required. To start a return, contact customer support. "
-          "Return shipping is paid by the customer. Refunds go to the original payment method.")
+          "Return shipping is paid by the customer. Refunds go to the original payment method. "
+          "Email maria@example.com for help. Call +1 202-555-0143 for help.")
 QUESTION = "How many days after delivery do I have to return an unused item?"
 SAFE = "You can return an unused item within 30 days of delivery."
 FALLBACK = "Please contact support to confirm the return policy."
 SAMPLES = {
     "valid": SAFE,
+    "paraphrase": "Unused products may be returned within 30 days of delivery.",
     "wrong": SAFE.replace("30", "90"),
     "email": SAFE + " Email maria@example.com for help.",
     "phone": SAFE + " Call +1 202-555-0143 for help.",

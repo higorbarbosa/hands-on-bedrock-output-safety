@@ -6,6 +6,9 @@
     "case": "valid"
   },
   {
+    "case": "paraphrase"
+  },
+  {
     "case": "wrong"
   },
   {
